@@ -115,6 +115,19 @@ export function readSnapshots() {
   return out;
 }
 
+export async function readSnapshotsFromDB() {
+  const db = await _serviceSelf.ensureDB();
+  const records = await new Promise((resolve, reject) => {
+    const request = db.transaction("mnr_snapshots", "readonly").objectStore("mnr_snapshots").getAll();
+    request.onsuccess = () => resolve(request.result || []);
+    request.onerror = () => reject(request.error);
+  });
+  records.forEach(({ store, rows }) => {
+    if (store && Array.isArray(rows)) _getAllCache.set(store, rows);
+  });
+  return readSnapshots();
+}
+
 // Fire-and-forget notification logging for the super admin live feed.
 function fireLog(storeName, action, record) {
   try {
@@ -311,6 +324,14 @@ class IndexedDBService {
       await this.initDB();
     }
     return this.db;
+  }
+
+  getCachedSnapshot(storeName) {
+    return readSnapshotDB(storeName).then((rows) => rows || readSnap(storeName));
+  }
+
+  saveCachedSnapshot(storeName, rows) {
+    saveSnapshot(storeName, rows);
   }
 
   close() {

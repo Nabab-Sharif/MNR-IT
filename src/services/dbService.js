@@ -44,6 +44,7 @@ function cachedRows(table) {
 function publishRows(table, rows) {
   const api = reduxApiSync();
   if (api) api.store.dispatch(api.setCollection({ storeName: table, items: rows }));
+  indexedDB.saveCachedSnapshot(table, rows);
   try {
     const json = JSON.stringify(rows);
     if (json.length < 1.5 * 1024 * 1024) localStorage.setItem("mnr_snap_" + table, json);
@@ -113,8 +114,8 @@ async function cloudGetAll(table) {
   }
   // No Redux data yet (fresh page load) — serve the persisted snapshot
   // instantly so pages render with zero loading, then refresh in background.
-  const snap = (() => { try { return JSON.parse(localStorage.getItem("mnr_snap_" + table) || "null"); } catch { return null; } })();
-  if (Array.isArray(snap)) {
+  const snap = await indexedDB.getCachedSnapshot(table);
+  if (Array.isArray(snap) && snap.length > 0) {
     revalidate().catch(() => {});
     publishRows(table, snap);
     return snap;

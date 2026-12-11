@@ -3,6 +3,9 @@ import App from './App.tsx'
 import './index.css'
 import './styles/print.css'
 import { registerPWA } from './pwa/register'
+import { store } from './store'
+import { setCollection } from './store/dataSlice'
+import { readSnapshotsFromDB } from './services/indexedDBService'
 
 // Apply saved theme + dark mode before render so it persists on refresh
 try {
@@ -21,13 +24,26 @@ try {
   }
 } catch {}
 
-createRoot(document.getElementById("root")!).render(<App />);
-registerPWA();
+async function startApp() {
+  try {
+    const snapshots = await readSnapshotsFromDB();
+    Object.entries(snapshots).forEach(([storeName, items]) => {
+      if (Array.isArray(items)) store.dispatch(setCollection({ storeName, items }));
+    });
+  } catch (error) {
+    console.error("Unable to load cached data from IndexedDB:", error);
+  }
 
-// Fade out the initial splash once React has mounted
-requestAnimationFrame(() => {
-  const el = document.getElementById("app-splash");
-  if (!el) return;
-  el.classList.add("hide");
-  setTimeout(() => el.remove(), 400);
-});
+  createRoot(document.getElementById("root")!).render(<App />);
+  registerPWA();
+
+  // Fade out the initial splash once React has mounted
+  requestAnimationFrame(() => {
+    const el = document.getElementById("app-splash");
+    if (!el) return;
+    el.classList.add("hide");
+    setTimeout(() => el.remove(), 400);
+  });
+}
+
+void startApp();
